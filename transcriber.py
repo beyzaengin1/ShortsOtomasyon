@@ -2,13 +2,11 @@ from faster_whisper import WhisperModel
 
 
 def format_ass_time(seconds: float) -> str:
-    h = int(seconds // 3600)
-    m = int((seconds % 3600) // 60)
-    s = int(seconds % 60)
-    cs = int(round((seconds - int(seconds)) * 100))
-    if cs == 100:
-        cs = 0
-        s += 1
+    total_cs = int(round(max(0.0, seconds) * 100))
+    h = total_cs // 360000
+    m = (total_cs % 360000) // 6000
+    s = (total_cs % 6000) // 100
+    cs = total_cs % 100
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
@@ -18,14 +16,33 @@ def generate_ass_subtitles(
     model_size: str = "small",
     language: str = "en",
     words_per_chunk: int = 3,
+    initial_prompt: str = "",
 ):
     lang_param = None if language == "auto" else language
     model = WhisperModel(model_size, device="cpu", compute_type="int8")
+
+    # Kullanıcı terim girdiyse hem hotwords hem prompt olarak besle
+    terms = initial_prompt.strip()
+    if terms:
+        prompt = f"Bu videoda geçen terimler: {terms}" if lang_param == "tr" else f"Terms used: {terms}"
+    elif lang_param == "tr":
+        prompt = "Doğru noktalama ve yazım kurallarıyla yazılmış Türkçe altyazı."
+    elif lang_param == "en":
+        prompt = "Accurate English subtitles with proper spelling and punctuation."
+    else:
+        prompt = None
 
     segments, _ = model.transcribe(
         media_path,
         language=lang_param,
         word_timestamps=True,
+        beam_size=5,                        # Daha isabetli kelime tahmini
+        vad_filter=True,                    # Sessizlik ve müzikte uydurma yazıyı engeller
+        vad_parameters=dict(min_silence_duration_ms=400),
+        condition_on_previous_text=False,   # Tekrar ve kayma hatalarını önler
+        multilingual=(lang_param is None),  # auto seçiliyken segment bazlı dil algılar
+        hotwords=terms or None,             # Özel terimleri ve yabancı kelimeleri doğru yazar
+        initial_prompt=prompt,
     )
 
     all_words = []
