@@ -52,11 +52,13 @@ class ShortsWorker(QThread):
                 self.log_signal.emit("Bu videoda ısı haritası yok; girdiğin aralık kullanılıyor.")
             self.progress_signal.emit(10)
 
-            # 1. yt-dlp ile tam videoyu indir (android istemcisi 403 hatasını önler)
-            self.log_signal.emit("1/4 Video indiriliyor (yt-dlp)...")
+            # 1. yt-dlp ile tam videoyu indir (Deno ile imza çözme)
+            self.log_signal.emit("1/4 Video indiriliyor (yt-dlp + Deno)...")
             cmd = [
                 "yt-dlp",
-                "--extractor-args", "youtube:player_client=tv,mweb",
+                "--js-runtimes", "deno",
+                "--continue",
+                "--retries", "10",
                 "-f", "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4]/best",
                 "--merge-output-format", "mp4",
                 "-o", full_video,
