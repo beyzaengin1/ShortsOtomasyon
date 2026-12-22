@@ -1,0 +1,5 @@
+temp/
+outputs/
+__pycache__/
+*.mp4
+*.ass
